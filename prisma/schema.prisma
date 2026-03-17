@@ -1,0 +1,134 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ──── Auth.js Models ────
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ──── Application Models ────
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Difficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  ELITE
+}
+
+enum MuscleGroup {
+  CHEST
+  BACK
+  SHOULDERS
+  ARMS
+  CORE
+  LEGS
+  GLUTES
+  FULL_BODY
+  CARDIO
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  role          Role      @default(USER)
+
+  // Health data
+  heightCm      Float?
+  weightKg      Float?
+  dateOfBirth   DateTime?
+  fitnessGoal   String?
+
+  // Premium
+  isPremium        Boolean  @default(false)
+  stripeCustomerId String?  @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  accounts       Account[]
+  sessions       Session[]
+  workoutLogs    UserWorkoutLog[]
+}
+
+model Workout {
+  id          String      @id @default(cuid())
+  name        String
+  description String      @db.Text
+  videoUrl    String?
+  imageUrl    String?
+  muscleGroup MuscleGroup
+  difficulty  Difficulty
+  isPremium   Boolean     @default(false)
+  duration    Int?        // estimated minutes
+  calories    Int?        // estimated calorie burn
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  logs UserWorkoutLog[]
+
+  @@index([muscleGroup])
+  @@index([difficulty])
+}
+
+model UserWorkoutLog {
+  id        String   @id @default(cuid())
+  userId    String
+  workoutId String
+  date      DateTime @default(now())
+  duration  Int      // actual minutes
+  setsData  Json     // e.g. [{ reps: 12, weight: 50 }, ...]
+  notes     String?  @db.Text
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workout Workout @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@index([userId, workoutId])
+}
